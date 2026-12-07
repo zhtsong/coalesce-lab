@@ -331,8 +331,10 @@ function session(R, opts) {
       for (const m of delta[wi]) for (const v of m.keys()) {
         if (glo[v] > ghi[v]) {
           s.state = 'violated';
-          s.violation = {window: wi, cells: w.cells.slice()};
-          s.message = 'monotonicity failed here, so no sample is produced';
+          s.left = t;                       // where it actually broke, not the stale value
+          s.violation = {window: wi, cells: w.cells.slice(), step: s.T - t, vertex: v};
+          s.message = 'monotonicity failed at step ' + (s.T - t) + ' of ' + s.T +
+                      ' in this pass, so no sample is produced';
           recount();
           return s;
         }

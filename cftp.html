@@ -92,6 +92,15 @@
     <label>a <input type="number" id="a" value="6" min="2" max="40"></label>
     <label>b <input type="number" id="b" value="6" min="2" max="40"></label>
     <label><input type="checkbox" id="noV" checked> forbid vertical bone</label>
+    <label>height <select id="hcol">
+      <option value="0">orange</option>
+      <option value="1" selected>green</option>
+      <option value="2">purple</option>
+    </select></label>
+    <label>fill <select id="fillby">
+      <option value="tile">by tile</option>
+      <option value="colour">by cell colour</option>
+    </select></label>
     <label>speed <input type="range" id="speed" min="1" max="5000" value="400"></label>
     <button id="go" class="primary">Start</button>
     <button id="step">Step</button>
@@ -137,9 +146,26 @@
     "this is correct". Triangles and the full tile set are known to be non-monotone and
     usually trip the check within a few hundred steps.</p>
 
-    <p><b>Colours.</b> Each cell is drawn in its colour class (orange, green, purple);
-    every tile covers one of each. Cells where the two chains already agree are drawn
-    solid; cells still in dispute are faded, so the picture sets as they coalesce.</p>
+    <p><b>Two different uses of colour, which it is easy to confuse.</b></p>
+    <ul>
+      <li><b>Cell colour classes.</b> Every cell of the grid is orange, green or purple
+      according to (q - r) mod 3, and every tile covers exactly one of each. Set
+      <i>fill</i> to <b>by cell colour</b> to see them. Set it to <b>by tile</b> (the
+      default) and each cell is instead painted by which of the five tile types covers
+      it, so you can read the tiling.</li>
+      <li><b>The height used for the order.</b> Each tiling has three height functions,
+      one per colour class, and the <i>height</i> menu chooses which one defines "lower"
+      and "higher", hence which tilings are the bottom and the top. The three are
+      genuinely different orders and give different bottom and top tilings, but all three
+      have a unique bottom and top here, and the sample is uniform whichever you pick.
+      For the full tile set the 120 degree rotation of a benzel permutes the three colour
+      classes, so the three orders are isomorphic; forbidding one bone direction breaks
+      that symmetry and they are no longer isomorphic, though curiously they still have
+      the same number of comparable pairs.</li>
+    </ul>
+
+    <p>Cells where the two chains already agree are drawn solid; cells still in dispute
+    are faded, so the picture sets as they coalesce. This is independent of both menus.</p>
   </details>
 </div>
 
@@ -184,7 +210,9 @@
     for (i = 0; i < R.N; i++) {
       var c = R.cells[i];
       var p = tileOf ? tileOf[i] : -1;
-      var fill = p >= 0 ? 'var(--t-' + R.P[p].type + ')' : fills[color(c[0], c[1])];
+      var byColour = el('fillby').value === 'colour';
+      var fill = (!byColour && p >= 0) ? 'var(--t-' + R.P[p].type + ')'
+                                       : fills[color(c[0], c[1])];
       // Cells where the two chains already agree are solid; cells still in
       // dispute are faded, so the picture visibly sets as they coalesce.
       var agrees = !other || !tileOf || other[i] === tileOf[i];
@@ -218,7 +246,8 @@
     msg.textContent = S.message || 'running';
     if (S.state === 'coalesced' || S.state === 'unique') st.className = 'status ok';
     else if (S.state === 'violated' || S.state === 'error') st.className = 'status bad';
-    nums.innerHTML = 'region <b>' + spec + '</b> &nbsp; cells <b>' + (R ? R.N : 0) +
+    nums.innerHTML = 'region <b>' + spec + '</b> &nbsp; order by <b>' +
+      ['orange', 'green', 'purple'][+el('hcol').value] + ' height</b> &nbsp; cells <b>' + (R ? R.N : 0) +
       '</b> &nbsp; windows <b>' + (R ? R.windows.length : 0) +
       '</b> &nbsp; pass length T <b>' + S.T + '</b> &nbsp; steps left <b>' + S.left +
       '</b> &nbsp; passes <b>' + S.passes + '</b> &nbsp; cells still differing <b>' + S.diff + '</b>';
@@ -271,7 +300,8 @@
     el('nums').textContent = ''; el('verdict').innerHTML = '';
     setTimeout(function () {
       R = buildRegion(benzelCells(a, b), allowed);
-      S = CFTP.session(R, {colour: 1, rng: mulberry32((Date.now() ^ (a * 733 + b)) >>> 0)});
+      S = CFTP.session(R, {colour: +el('hcol').value,
+                           rng: mulberry32((Date.now() ^ (a * 733 + b)) >>> 0)});
       S.prepare();
       render();
     }, 20);
@@ -289,7 +319,9 @@
   el('go').onclick = function () { if (timer) { stop(); } else { if (!S || S.state !== 'running') build(); start(); } };
   el('step').onclick = function () { stop(); if (!S) { build(); return; } S.advance(1); render(); };
   el('reset').onclick = function () { stop(); S = null; R = null; build(); };
-  el('a').onchange = el('b').onchange = el('noV').onchange = function () { stop(); S = null; build(); };
+  el('a').onchange = el('b').onchange = el('noV').onchange = el('hcol').onchange =
+    function () { stop(); S = null; build(); };
+  el('fillby').onchange = function () { render(); };
 
   window.CFTPready = function () { return S; };
   build();
