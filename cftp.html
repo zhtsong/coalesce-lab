@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coalesce Lab</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --fg: #23282c; --dim: #6b7680; --line: #d6dcdf;
+    --panel: #ffffff; --accent: #2f6f8f;
+    --ok: #2c7a4b; --bad: #b3362b; --warn: #8a6a1f;
+    --cell-o: #f3c69b; --cell-g: #a9d6ac; --cell-p: #c7b8e6;
+    --t-R: #e9a86a; --t-L: #86c6b4; --t-V: #9f90df; --t-Ri: #6fa8dc; --t-F: #e4849a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15181a; --fg: #e8eaec; --dim: #9aa6ae; --line: #343c41;
+      --panel: #1d2124; --accent: #7fc0e0;
+      --ok: #7ed39c; --bad: #ef8b7f; --warn: #d9b45c;
+      --cell-o: #7a5733; --cell-g: #3f6344; --cell-p: #514572;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15181a; --fg: #e8eaec; --dim: #9aa6ae; --line: #343c41;
+    --panel: #1d2124; --accent: #7fc0e0;
+    --ok: #7ed39c; --bad: #ef8b7f; --warn: #d9b45c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--dim); margin: 0 0 20px; font-size: 14px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel); margin-bottom: 14px;
+  }
+  label { font-size: 13px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+  input[type=number] {
+    width: 62px; padding: 5px 7px; font: inherit; font-size: 14px;
+    border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg); color: var(--fg);
+  }
+  input[type=range] { width: 130px; accent-color: var(--accent); }
+  button {
+    font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); color: var(--fg); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { color: #fff; filter: brightness(1.08); }
+
+  .status {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+    padding: 11px 14px; margin-bottom: 14px; font-size: 14px;
+  }
+  .status .msg { font-weight: 600; }
+  .status.ok .msg { color: var(--ok); }
+  .status.bad .msg { color: var(--bad); }
+  .status.warn .msg { color: var(--warn); }
+  .nums { color: var(--dim); font-size: 13px; margin-top: 3px; }
+  .nums b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .panels { grid-template-columns: 1fr; } }
+  .panel { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 10px; }
+  .panel h2 { font-size: 13px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
+  svg { display: block; width: 100%; height: auto; }
+
+  details { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  details p, details li { color: var(--dim); font-size: 14px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+         background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .verdict { padding: 9px 12px; border-radius: 8px; font-size: 13.5px; margin: 10px 0 0; }
+  .verdict.exact { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); }
+  .verdict.unver { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Coalesce Lab</h1>
+  <p class="sub">Coupling from the past for stones-and-bones tilings. Two chains start
+  from the lowest and the highest tiling and are fed exactly the same random moves; when
+  they meet, the result is an exact uniform sample.</p>
+
+  <div class="controls">
+    <label>a <input type="number" id="a" value="6" min="2" max="40"></label>
+    <label>b <input type="number" id="b" value="6" min="2" max="40"></label>
+    <label><input type="checkbox" id="noV" checked> forbid vertical bone</label>
+    <label>speed <input type="range" id="speed" min="1" max="5000" value="400"></label>
+    <button id="go" class="primary">Start</button>
+    <button id="step">Step</button>
+    <button id="reset">Reset</button>
+  </div>
+
+  <div class="status" id="status">
+    <div class="msg" id="msg">Choose a region and press Start.</div>
+    <div class="nums" id="nums"></div>
+    <div id="verdict"></div>
+  </div>
+
+  <div class="panels">
+    <div class="panel"><h2>from the lowest tiling</h2><svg id="svgLo"></svg></div>
+    <div class="panel"><h2>from the highest tiling</h2><svg id="svgHi"></svg></div>
+  </div>
+
+  <details>
+    <summary>What this does, and what it guarantees</summary>
+    <p><b>The algorithm.</b> Two copies of the same Markov chain start from the two
+    extreme tilings in the green height order and receive an identical stream of random
+    moves. Because the low one can never overtake the high one, every other tiling stays
+    between them. If the two meet, they have forgotten where they started, and the common
+    value is an exact uniform sample — not an approximate one. If they have not met after
+    T steps, the run restarts from twice as far back, reusing the same recent randomness.</p>
+
+    <p><b>What is proved, and what is not.</b></p>
+    <ul>
+      <li><b>The move graph is connected</b> when one bone direction is forbidden: these
+      are ribbon tilings, and Sheffield proved it. With all three bone directions allowed
+      it is false in general — Problem 19 of Propp's list has a counterexample.</li>
+      <li><b>A unique lowest and highest tiling</b> was verified by exhaustive search on
+      benzels up to (7,7), and this page re-derives both by descent each time.</li>
+      <li><b>Monotonicity of the update is not proved.</b> It was verified exhaustively on
+      benzels with one bone direction forbidden up to (7,7). Outside that, this page
+      checks at every step that the low chain has not passed the high one, and refuses to
+      produce a sample if it ever does.</li>
+    </ul>
+
+    <p><b>The limit of that check.</b> It watches the two chains actually being run. Real
+    monotonicity is a statement about every tiling in between, which no run can confirm.
+    So a green verdict on an unverified region means "nothing went wrong this time", not
+    "this is correct". Triangles and the full tile set are known to be non-monotone and
+    usually trip the check within a few hundred steps.</p>
+
+    <p><b>Colours.</b> Each cell is drawn in its colour class (orange, green, purple);
+    every tile covers one of each. Cells where the two chains already agree are drawn
+    solid; cells still in dispute are faded, so the picture sets as they coalesce.</p>
+  </details>
+</div>
+
+<script src="tilings.js"></script>
+<script src="cftp.js"></script>
+<script>
+(function () {
+  'use strict';
+  var R = null, S = null, timer = null, spec = null;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  var SQ3 = Math.sqrt(3);
+  function centre(c) { return [SQ3 * (c[0] + c[1] / 2), 1.5 * c[1]]; }
+  function corners(c) {
+    var p = centre(c), out = [];
+    for (var i = 0; i < 6; i++) {
+      var ang = Math.PI / 180 * (60 * i - 30);
+      out.push([p[0] + Math.cos(ang), p[1] + Math.sin(ang)]);
+    }
+    return out;
+  }
+
+  function draw(svg, tileOf, other) {
+    if (!R) { svg.innerHTML = ''; return; }
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, j, pts;
+    var allCorners = R.cells.map(corners);
+    for (i = 0; i < allCorners.length; i++) for (j = 0; j < 6; j++) {
+      pts = allCorners[i][j];
+      if (pts[0] < x0) x0 = pts[0]; if (pts[0] > x1) x1 = pts[0];
+      if (pts[1] < y0) y0 = pts[1]; if (pts[1] > y1) y1 = pts[1];
+    }
+    var pad = 0.5, parts = [];
+    var fills = ['var(--cell-o)', 'var(--cell-g)', 'var(--cell-p)'];
+    for (i = 0; i < R.N; i++) {
+      var c = R.cells[i];
+      var p = tileOf ? tileOf[i] : -1;
+      var fill = p >= 0 ? 'var(--t-' + R.P[p].type + ')' : fills[color(c[0], c[1])];
+      // Cells where the two chains already agree are solid; cells still in
+      // dispute are faded, so the picture visibly sets as they coalesce.
+      var agrees = !other || !tileOf || other[i] === tileOf[i];
+      parts.push('<polygon points="' +
+        allCorners[i].map(function (q) { return q[0].toFixed(3) + ',' + q[1].toFixed(3); }).join(' ') +
+        '" fill="' + fill + '" fill-opacity="' + (agrees ? 0.85 : 0.2) +
+        '" stroke="var(--line)" stroke-width="0.03"/>');
+    }
+    // tile boundaries
+    var d = [];
+    for (i = 0; i < R.edges.length; i++) {
+      var e = R.edges[i];
+      if (!(e.b < 0 || (tileOf && tileOf[e.a] !== tileOf[e.b]))) continue;
+      var u = vpos3(R.verts[e.u]), v = vpos3(R.verts[e.v]);
+      var pu = [SQ3 * (u[0] / 3 + u[1] / 6), 0.5 * u[1]];
+      var pv = [SQ3 * (v[0] / 3 + v[1] / 6), 0.5 * v[1]];
+      d.push('M' + pu[0].toFixed(3) + ',' + pu[1].toFixed(3) + 'L' + pv[0].toFixed(3) + ',' + pv[1].toFixed(3));
+    }
+    parts.push('<path d="' + d.join('') + '" stroke="var(--fg)" stroke-width="0.09" fill="none" stroke-linecap="round" opacity="0.75"/>');
+    svg.setAttribute('viewBox', (x0 - pad) + ' ' + (y0 - pad) + ' ' +
+      (x1 - x0 + 2 * pad) + ' ' + (y1 - y0 + 2 * pad));
+    svg.innerHTML = parts.join('');
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  function render() {
+    var st = el('status'), msg = el('msg'), nums = el('nums'), verdict = el('verdict');
+    st.className = 'status';
+    if (!S) { msg.textContent = 'Choose a region and press Start.'; nums.textContent = ''; verdict.innerHTML = ''; return; }
+    msg.textContent = S.message || 'running';
+    if (S.state === 'coalesced' || S.state === 'unique') st.className = 'status ok';
+    else if (S.state === 'violated' || S.state === 'error') st.className = 'status bad';
+    nums.innerHTML = 'region <b>' + spec + '</b> &nbsp; cells <b>' + (R ? R.N : 0) +
+      '</b> &nbsp; windows <b>' + (R ? R.windows.length : 0) +
+      '</b> &nbsp; pass length T <b>' + S.T + '</b> &nbsp; steps left <b>' + S.left +
+      '</b> &nbsp; passes <b>' + S.passes + '</b> &nbsp; cells still differing <b>' + S.diff + '</b>';
+    verdict.innerHTML = '';
+    if (S.state === 'coalesced') {
+      var exact = verified();
+      verdict.innerHTML = '<div class="verdict ' + (exact ? 'exact' : 'unver') + '">' +
+        (exact
+          ? 'Exact uniform sample. Monotonicity was verified exhaustively for this family and size.'
+          : 'Monotonicity is NOT verified for this region. The run-time check did not trip, but that is not a proof: treat this sample as unconfirmed.') +
+        '</div>';
+    }
+    draw(el('svgLo'), S.lo, S.hi);
+    draw(el('svgHi'), S.hi, S.lo);
+  }
+
+  function verified() {
+    if (!spec || spec.indexOf('noV') < 0 || spec.charAt(0) !== 'B') return false;
+    var m = /^B(\d+)-(\d+)/.exec(spec);
+    return m && +m[1] <= 7 && +m[2] <= 7;
+  }
+
+  function missing() {
+    return (typeof buildRegion === 'undefined') || (typeof TYPE_ORDER === 'undefined')
+        || (typeof CFTP === 'undefined');
+  }
+
+  function build() {
+    stop();
+    if (missing()) {
+      S = null; R = null;
+      el('status').className = 'status bad';
+      el('msg').textContent = 'tilings.js and cftp.js were not found.';
+      el('nums').innerHTML = 'This page needs <code>tilings.js</code> and <code>cftp.js</code> ' +
+        'sitting in the same folder as <code>cftp.html</code>. It cannot run from a preview ' +
+        'window or on its own \u2014 open it from the folder (or the site) that holds all three.';
+      el('verdict').innerHTML = '';
+      ['go','step','reset'].forEach(function (k) { el(k).disabled = true; });
+      return;
+    }
+    var a = +el('a').value, b = +el('b').value, noV = el('noV').checked;
+    var allowed = new Set(TYPE_ORDER);
+    if (noV) allowed.delete('V');
+    spec = 'B' + a + '-' + b + (noV ? '-noV' : '');
+    if (!(a >= 2 && b >= 2 && a <= 2 * b && b <= 2 * a)) {
+      S = null; R = null; el('msg').textContent = 'A benzel needs a ≤ 2b and b ≤ 2a.';
+      el('nums').textContent = ''; render(); return;
+    }
+    el('msg').textContent = 'preparing…';
+    el('nums').textContent = ''; el('verdict').innerHTML = '';
+    setTimeout(function () {
+      R = buildRegion(benzelCells(a, b), allowed);
+      S = CFTP.session(R, {colour: 1, rng: mulberry32((Date.now() ^ (a * 733 + b)) >>> 0)});
+      S.prepare();
+      render();
+    }, 20);
+  }
+
+  function tick() {
+    if (!S || S.state !== 'running') { stop(); render(); return; }
+    S.advance(+el('speed').value);
+    render();
+    if (S.state !== 'running') stop();
+  }
+  function start() { if (!S) build(); if (timer) return; timer = setInterval(tick, 40); el('go').textContent = 'Pause'; }
+  function stop() { if (timer) clearInterval(timer); timer = null; el('go').textContent = 'Start'; }
+
+  el('go').onclick = function () { if (timer) { stop(); } else { if (!S || S.state !== 'running') build(); start(); } };
+  el('step').onclick = function () { stop(); if (!S) { build(); return; } S.advance(1); render(); };
+  el('reset').onclick = function () { stop(); S = null; R = null; build(); };
+  el('a').onchange = el('b').onchange = el('noV').onchange = function () { stop(); S = null; build(); };
+
+  window.CFTPready = function () { return S; };
+  build();
+})();
+</script>
+</body>
+</html>
